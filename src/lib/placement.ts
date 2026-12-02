@@ -13,6 +13,7 @@ export type Order = "reverse" | "forward";
 
 /** Surahs in learning order. Al-Fatiha always first. reverse: An-Nas back to Al-Baqarah (children's
  *  usual path: Juz' Amma, then Tabarak...); forward: Al-Baqarah onward. */
+/** @public (tests) */
 export function surahOrder(order: Order): number[] {
   const rest = Array.from({ length: 113 }, (_, i) => (order === "reverse" ? 114 - i : i + 2));
   return [1, ...rest];
