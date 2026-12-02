@@ -65,8 +65,9 @@ export async function pushProgress(): Promise<{ ok: boolean; message: string }> 
         updated_at: new Date().toISOString(),
       };
     });
+    // Verses go in chunks: a whole Mushaf of progress in one request is too large.
     const ops = [
-      verses.length && sb.from("verse_progress").upsert(verses),
+      ...Array.from({ length: Math.ceil(verses.length / 500) }, (_, i) => sb.from("verse_progress").upsert(verses.slice(i * 500, i * 500 + 500))),
       Object.keys(d.lessons).length &&
         sb.from("lesson_progress").upsert(Object.entries(d.lessons).map(([lesson_id, l]) => ({ child_id: remoteId, lesson_id, completed_on: l.completed, quiz_score: l.quizScore }))),
       Object.keys(d.badges).length &&

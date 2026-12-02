@@ -4,6 +4,7 @@ import { earnedCertificates } from "@/data/certificates";
 import { nextReview, type Rating } from "@/lib/srs";
 import { sanitizeState } from "@/lib/state-guard";
 import { clampInt, isValidName, isValidTime, sanitizeName } from "@/lib/validation";
+import { scheduleBackup } from "@/lib/backup";
 import { localDay } from "@/lib/dates";
 import { rewardBase, trackMotivation, type Reward, type RewardKind } from "@/lib/motivation";
 
@@ -149,6 +150,7 @@ function persist() {
   } catch {
     /* ignore */
   }
+  scheduleBackup();
 }
 
 function set(updater: (s: ProgressState) => ProgressState) {
@@ -453,8 +455,13 @@ function awardCertificates(d: ChildData): ChildData {
 function awardBadges(d: ChildData): ChildData {
   const earned = { ...d.badges };
   const t = today();
+  const days = streak(d.activeDays);
+  let changed = false;
   for (const b of BADGES) {
-    if (!earned[b.id] && b.check(d, streak(d.activeDays))) earned[b.id] = t;
+    if (!earned[b.id] && b.check(d, days)) {
+      earned[b.id] = t;
+      changed = true;
+    }
   }
-  return earned === d.badges ? d : { ...d, badges: earned };
+  return changed ? { ...d, badges: earned } : d;
 }

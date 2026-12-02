@@ -235,6 +235,7 @@ function MessageSlot({ childId, occasion, title, when }: { childId: string; occa
       setPlaying(false);
       return;
     }
+    if (audio.current?.src.startsWith("blob:")) URL.revokeObjectURL(audio.current.src);
     const url = URL.createObjectURL(msg.blob);
     const a = new Audio(url);
     audio.current = a;

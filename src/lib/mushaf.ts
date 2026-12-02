@@ -5,6 +5,7 @@
  */
 import { useEffect, useState, useSyncExternalStore } from "react";
 import INDEX from "@/data/mushaf-index.json";
+import { scheduleBackup } from "@/lib/backup";
 
 export const PAGES = 604;
 export const MUSHAF_INDEX = INDEX as { basmalah: string; surah: number[]; juz: number[]; page: number[] };
@@ -116,6 +117,7 @@ function write(next: ReaderState) {
   state = next;
   try {
     localStorage.setItem(KEY, JSON.stringify(next));
+    scheduleBackup();
   } catch {
     /* storage unavailable */
   }

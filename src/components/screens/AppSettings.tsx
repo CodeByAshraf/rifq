@@ -8,6 +8,7 @@ import { isNative, setNativeDailyReminder, type ReminderResult } from "@/lib/nat
 import { disableAlarm } from "@/lib/fajr/alarm";
 import { clearRecordings } from "@/lib/recordings";
 import { clearMessages } from "@/lib/messages";
+import { clearBackup } from "@/lib/backup";
 import { actions, useProgress } from "@/lib/store";
 import { getSupabase } from "@/lib/supabase";
 
@@ -35,6 +36,8 @@ export function AppSettings() {
     } catch {
       /* storage unavailable */
     }
+    // Last: the native copy (src/lib/backup.ts), so nothing written above brings data back.
+    await clearBackup();
     setWipeStep(2);
   };
   const [nativeState, setNativeState] = useState<ReminderResult | null>(null);

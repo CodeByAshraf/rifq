@@ -95,6 +95,9 @@ export function useRecitation() {
     a.addEventListener("error", onError);
     return () => {
       a.pause();
+      // Stop downloading the rest of the file when the screen closes.
+      a.removeAttribute("src");
+      a.load();
       a.removeEventListener("ended", onEnded);
       a.removeEventListener("playing", onPlaying);
       a.removeEventListener("error", onError);

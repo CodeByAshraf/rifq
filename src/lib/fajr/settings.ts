@@ -4,6 +4,7 @@
  * break the alarm screen.
  */
 import { useSyncExternalStore } from "react";
+import { scheduleBackup } from "../backup";
 import { cityById, METHODS, type MethodId } from "./places";
 
 /** Who the alarm wakes: a child (gentle games) or an adult (arithmetic and memory). */
@@ -132,6 +133,7 @@ export function updateSettings(patch: Partial<FajrSettings> | ((s: FajrSettings)
   state = next;
   try {
     localStorage.setItem(KEY, JSON.stringify(next));
+    scheduleBackup();
   } catch {
     /* storage unavailable: keep in memory */
   }

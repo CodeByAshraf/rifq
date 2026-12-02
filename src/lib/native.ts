@@ -154,7 +154,8 @@ export async function initNativeShell(go: (path: string) => void): Promise<void>
     if (kind === "fajr-ring" || kind === "fajr-test" || kind === "fajr-check") toWake();
   });
   App.addListener("appStateChange", ({ isActive }) => {
-    if (!isActive) return;
+    // Leaving the app: save the native copy of the data now (src/lib/backup.ts).
+    if (!isActive) return void import("./backup").then((b) => b.backupNow());
     toWake();
     fajr.applyPlan().catch(() => {});
   });

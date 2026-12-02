@@ -6,6 +6,7 @@ import { ErrorBoundary } from "@/components/shell/ErrorBoundary";
 import { FirstVisitIntro } from "@/components/shell/FirstVisitIntro";
 import { PageTransition, TapEffects } from "@/components/shell/Fx";
 import { ParentalGate } from "@/components/shell/ParentalGate";
+import { restoreBackup } from "@/lib/backup";
 import { initNativeShell } from "@/lib/native";
 import { setArea } from "@/lib/area";
 import { isUnlocked, PARENT_ROUTES } from "@/lib/parental-gate";
@@ -33,4 +34,6 @@ function App() {
   );
 }
 
-createRoot(document.getElementById("root")!).render(<App />);
+// Put back anything the system cleared from localStorage, then start (app only; instant on the web).
+// Never waits more than 1.5 s, so a slow native call cannot hold the app on the splash screen.
+void Promise.race([restoreBackup(), new Promise((r) => setTimeout(r, 1500))]).finally(() => createRoot(document.getElementById("root")!).render(<App />));
