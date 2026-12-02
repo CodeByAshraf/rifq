@@ -234,7 +234,10 @@ group("challenge generators (children and adults); number parsing; parental gate
   assert.equal(gate.answerGate(false, t0), false);
   assert.equal(gate.answerGate(false, t0 + 1), false);
   assert.equal(gate.answerGate(false, t0 + 2), false);
-  assert.ok(gate.lockRemaining(t0 + 3) > 0, "locked after three wrong answers");
+  assert.equal(gate.lockRemaining(t0 + 3), 0, "three slips are fine");
+  assert.equal(gate.answerGate(false, t0 + 3), false);
+  assert.equal(gate.answerGate(false, t0 + 4), false);
+  assert.ok(gate.lockRemaining(t0 + 5) > 0, "locked after five wrong answers");
   assert.equal(gate.answerGate(true, t0 + 30_000), false, "no answer accepted while locked");
   assert.equal(gate.answerGate(true, t0 + 61_000), true, "opens again after the lock");
   for (const r of ["/placement", "/motivate", "/parents", "/family", "/login", "/app", "/fajr"]) assert.ok(gate.PARENT_ROUTES.has(r), r);
@@ -256,5 +259,29 @@ group("Mushaf reader: navigation index and saved position", () => {
   assert.deepEqual(mushaf.sanitizeReader({ last: 50, mark: { p: 50, s: 3, a: 7, at: 5 }, x: "<b>" }), { last: 50, mark: { p: 50, s: 3, a: 7, at: 5 } });
   assert.deepEqual(mushaf.sanitizeReader("junk"), { last: 1, mark: null });
 });
+
+// Parents' PIN: stored only as a salted PBKDF2 hash; wrong PINs count toward the lockout.
+{
+  const mem = new Map();
+  globalThis.localStorage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+  assert.equal(gate.hasPin(), false);
+  assert.ok(gate.isPin("0427") && !gate.isPin("123") && !gate.isPin("12a4") && !gate.isPin("٠١٢٣"));
+  await gate.setPin("0427", true);
+  const raw = mem.get("rifq.gate.v1");
+  assert.ok(raw && !raw.includes("0427"), "the PIN itself is never stored");
+  assert.ok(gate.hasPin() && gate.bioEnabled());
+  const t = 50_000_000;
+  assert.equal(await gate.checkPin("0427", t), true);
+  assert.equal(await gate.checkPin("1111", t + 1), false);
+  gate.setBio(false);
+  assert.equal(gate.bioEnabled(), false);
+  for (let i = 0; i < 5; i++) await gate.checkPin("9999", t + 10 + i);
+  assert.equal(await gate.checkPin("0427", t + 20), false, "locked after five wrong PINs, even the right one");
+  assert.equal(await gate.checkPin("0427", t + 70_000), true, "opens again after a minute");
+  mem.set("rifq.gate.v1", "{bad json");
+  assert.equal(gate.hasPin(), false, "a damaged record means 'set a new PIN', not a crash");
+  groups++;
+  console.log("  ✓ parents' PIN: hashed, checked, locked out");
+}
 
 console.log(`fajr: ${groups} test groups passed`);

@@ -16,6 +16,7 @@ import { dailyMissions, dueVerses, learnedTotal, relativeDay, stationStatus } fr
 import { surahMeta, toArabicDigits } from "@/lib/quran";
 import { actions, streak, useChild, type Avatar } from "@/lib/store";
 import { ladder, rewardProgress } from "@/lib/motivation";
+import { suggestedExam } from "@/lib/exams";
 
 const KIND_ICON = { memorize: IconSprout, revise: IconRefresh, lesson: IconLantern, game: IconPuzzle, read: IconBook };
 
@@ -49,6 +50,7 @@ export function KidsDashboard() {
   const L = ladder(learned);
   const reward = data.reward;
   const rp = reward ? rewardProgress(data, reward) : null;
+  const exam = suggestedExam(data.verses, data.exams);
 
   return (
     <AppShell>
@@ -126,6 +128,17 @@ export function KidsDashboard() {
           </Link>
         ))}
       </div>
+
+      {exam && (
+        <Link href="/exams" className="mt-6 flex items-center gap-4 rounded-[1.6rem] bg-gradient-to-br from-mint-400 to-teal-600 p-5 text-white shadow-soft transition hover:-translate-y-1">
+          <span className="text-4xl">📝</span>
+          <span className="flex-1">
+            <span className="block font-display text-sm font-bold text-mint-100">اختبار جديد ينتظرك!</span>
+            <span className="block font-display text-2xl font-extrabold">{exam.title}</span>
+            <span className="block text-sm text-teal-50">لعبة مراجعة بلا وقت، ونجومٌ وشهادة 🌟</span>
+          </span>
+        </Link>
+      )}
 
       {/* ---------- Motivation: the ladder and the promised reward ---------- */}
       <div className={`mt-6 grid gap-3 ${reward ? "sm:grid-cols-2" : ""}`}>

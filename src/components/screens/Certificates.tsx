@@ -12,6 +12,7 @@ import { actions, getState, useChild } from "@/lib/store";
 const KIND_STYLE: Record<CertKind, string> = {
   surah: "from-teal-400 to-teal-600",
   juz: "from-sun-400 to-sun-600",
+  exam: "from-mint-500 to-teal-600",
   lesson: "from-lilac-400 to-lilac-600",
   tajweed: "from-lilac-500 to-lilac-600",
   journey: "from-mint-400 to-mint-600",

@@ -1,14 +1,14 @@
 // Unit tests for src/lib/validation.ts and src/lib/state-guard.ts (bundled with esbuild).
 import { build } from "esbuild";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const dir = mkdtempSync(join(tmpdir(), "rifq-test-"));
 const out = join(dir, "bundle.mjs");
 await build({
-  stdin: { contents: 'export * from "./src/lib/validation.ts"; export { sanitizeState } from "./src/lib/state-guard.ts"; export * from "./src/lib/dates.ts"; export { fridayKey } from "./src/lib/hijri.ts"; export { mergeIntoState } from "./src/lib/sync-merge.ts"; export * as P from "./src/lib/placement.ts"; export { ladder, rewardProgress, trackMotivation, nextCelebration, STEPS } from "./src/lib/motivation.ts"; export { spellAllah } from "./src/lib/allah-spelling.ts"; export { STORIES } from "./src/data/stories.ts"; export { storyPlan, narrationTexts, lineTexts } from "./src/lib/story-clips.ts";', resolveDir: process.cwd(), loader: "ts" },
+  stdin: { contents: 'export * from "./src/lib/validation.ts"; export { sanitizeState } from "./src/lib/state-guard.ts"; export * from "./src/lib/dates.ts"; export { fridayKey } from "./src/lib/hijri.ts"; export { mergeIntoState } from "./src/lib/sync-merge.ts"; export * as P from "./src/lib/placement.ts"; export * as Q from "./src/lib/quiz.ts"; export * as E from "./src/lib/exams.ts"; export { SURAHS } from "./src/lib/quran.ts"; export { ladder, rewardProgress, trackMotivation, nextCelebration, STEPS } from "./src/lib/motivation.ts"; export { spellAllah } from "./src/lib/allah-spelling.ts"; export { STORIES } from "./src/data/stories.ts"; export { storyPlan, narrationTexts, lineTexts } from "./src/lib/story-clips.ts";', resolveDir: process.cwd(), loader: "ts" },
   bundle: true, format: "esm", platform: "node", outfile: out, logLevel: "silent",
 });
 const V = await import(out);
@@ -167,23 +167,23 @@ t("placement: juz' verses, order, known verses and the «أكمل الآية» c
   // Existing progress is kept.
   const mine = { state: "mastered", interval: 30, ease: 2.8, reps: 6, lapses: 0, due: "2027-01-01", lastReviewed: "2026-11-01", firstLearned: "2026-01-01" };
   assert.equal(P.placeVerses({ "1:1": mine }, known, false, now)["1:1"].state, "mastered");
-  // The check: questions from known verses, the right answer opens the next verse.
-  const texts = {};
-  for (let a = 1; a <= 6; a++) texts[`114:${a}`] = `آية${a} كلمة كلمة كلمة كلمة كلمة كلمة`;
-  for (let a = 1; a <= 7; a++) texts[`1:${a}`] = `فاتحة${a} كلمة`;
-  let seed = 1;
-  const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  const qs = P.makeCheck([...P.surahVerses(1), ...P.surahVerses(114)], texts, 4, r);
-  assert.equal(qs.length, 4);
-  for (const q of qs) {
-    assert.equal(q.options.length, 3);
-    assert.equal(new Set(q.options).size, 3, "distinct options");
-    assert.ok(q.options[q.answer].startsWith(texts[`${q.surah}:${q.ayah + 1}`].split(" ")[0]), "right answer = next verse");
-    assert.equal(q.prompt, texts[`${q.surah}:${q.ayah}`]);
-  }
-  assert.equal(P.passedCheck(3, 4), true);
-  assert.equal(P.passedCheck(2, 4), false);
-  assert.equal(P.passedCheck(0, 0), true);
+  // Parts checked one by one.
+  const amma = P.ammaUnits();
+  assert.equal(amma.length, 3);
+  assert.deepEqual(new Set(amma.flatMap((u) => u.verses)), new Set(known), "Amma parts = Al-Fatiha + juz' 30, exactly");
+  const all30 = P.juzUnits(Array.from({ length: 30 }, (_, i) => i + 1));
+  assert.equal(all30.length, 10);
+  assert.equal(new Set(all30.flatMap((u) => u.verses)).size, 6236);
+  assert.equal(P.juzUnits([30]).length, 1);
+  assert.equal(P.surahUnits([114, 113, 112]).length, 3);
+  assert.equal(P.surahUnits(Array.from({ length: 20 }, (_, i) => 95 + i)).length, 7);
+  assert.ok(P.surahUnits(Array.from({ length: 20 }, (_, i) => 95 + i)).length <= 8);
+  for (const n of [1, 2, 3, 4, 5, 6, 10]) assert.ok(n * P.questionsPerUnit(n) >= 6 && n * P.questionsPerUnit(n) <= 10, `${n} parts`);
+  assert.equal(P.passedUnit(2, 3), true);
+  assert.equal(P.passedUnit(1, 3), false);
+  assert.equal(P.passedUnit(1, 2), true);
+  assert.equal(P.passedUnit(0, 1), false);
+  assert.equal(P.passedUnit(0, 0), true);
   assert.equal(P.levelLabel(0), "بداية جديدة");
   // The state guard keeps a valid order and drops a bad one.
   const st = (order) => V.sanitizeState({ version: 1, activeChildId: "c1", children: [{ id: "c1", name: "سارة", order }], data: { c1: {} } }).children[0].order;
@@ -340,4 +340,88 @@ t("day keys use local time, not UTC (Cairo after midnight)", () => {
   assert.equal(V.localDay(new Date("2026-03-01T02:30:00+03:00")), "2026-03-01");
   process.env.TZ = prev;
 });
+t("quiz and exams: every question comes from the real verified text, with one right answer", () => {
+  const { Q, E, P } = V;
+  const texts = {};
+  const surahs = [1, 2, 18, 36, 55, 67, 77, ...Array.from({ length: 37 }, (_, i) => 78 + i)];
+  for (const s of surahs) for (const v of JSON.parse(readFileSync(`public/quran/${s}.json`, "utf8")).verses) texts[`${s}:${v.id}`] = v.text;
+  const keys = Object.keys(texts);
+  const inSurah = (s) => keys.filter((k) => k.startsWith(`${s}:`)).map((k) => texts[k]);
+  // An option made of opening words must be the start of a real verse of that surah, word for word.
+  const isOpening = (s, o) => inSurah(s).some((t) => (o.endsWith(" …") ? (t + " ").startsWith(o.slice(0, -2) + " ") : t === o));
+  let seed = 7;
+  const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const seen = { next: 0, prev: 0, missing: 0, surah: 0, order: 0 };
+  for (let round = 0; round < 60; round++) {
+    const qs = Q.buildQuiz(keys, texts, 10, ["next", "missing", "order", "prev", "surah"], r);
+    assert.equal(qs.length, 10);
+    for (const q of qs) {
+      seen[q.kind]++;
+      const k = `${q.surah}:${q.ayah}`;
+      if (q.kind === "order") {
+        assert.equal(q.items.length, 3);
+        q.order.forEach((idx, pos) => {
+          const t = texts[`${q.surah}:${q.ayah + pos}`];
+          const o = q.items[idx];
+          assert.ok(o.endsWith(" …") ? t.startsWith(o.slice(0, -2)) : o === t, "order items are the verses in place");
+        });
+        continue;
+      }
+      assert.equal(q.options.length, 3);
+      assert.equal(new Set(q.options.map(Q.skeleton)).size, 3, "options differ in letters, not only in marks");
+      if (q.kind === "next" || q.kind === "prev") {
+        assert.equal(q.prompt, texts[k]);
+        const other = texts[`${q.surah}:${q.kind === "next" ? q.ayah + 1 : q.ayah - 1}`];
+        const right = q.options[q.answer];
+        assert.ok(other.startsWith(right.replace(/ …$/, "")), "right answer opens the neighbouring verse");
+        for (const o of q.options) assert.ok(isOpening(q.surah, o), "every option is a real verse opening");
+        const twice = inSurah(q.surah).filter((t) => Q.skeleton(t) === Q.skeleton(texts[k])).length;
+        assert.equal(twice, 1, "never asked about a verse repeated in its surah (one right answer)");
+      }
+      if (q.kind === "missing") {
+        assert.equal(q.prompt, "", "the hidden word is not leaked in the prompt");
+        const words = texts[k].split(" ");
+        const at = q.before ? q.before.split(" ").length : 0;
+        assert.equal([q.before, words[at], q.after].filter(Boolean).join(" "), texts[k]);
+        assert.equal(q.options[q.answer], words[at].replace(/[ۖ-ۜ۞۩]/g, ""));
+        const verseSk = words.map(Q.skeleton);
+        q.options.forEach((o, i) => i !== q.answer && assert.ok(!verseSk.includes(Q.skeleton(o)), "a decoy never fits the gap"));
+        for (const o of q.options) assert.ok(inSurah(q.surah).some((t) => t.split(" ").some((w) => w.replace(/[ۖ-ۜ۞۩]/g, "") === o)), "decoys are real words");
+      }
+      if (q.kind === "surah") {
+        assert.equal(q.prompt, texts[k]);
+        assert.equal(q.options[q.answer], V.SURAHS[q.surah - 1].name);
+      }
+    }
+  }
+  for (const [kind, n] of Object.entries(seen)) assert.ok(n > 30, `${kind} questions are produced (${n})`);
+  // Ar-Rahman's refrain is never the verse of a next/prev question.
+  for (let i = 0; i < 40; i++)
+    for (const q of Q.buildQuiz(inSurah(55).map((_, a) => `55:${a + 1}`), texts, 10, ["next", "prev"], r))
+      assert.ok(!Q.skeleton(q.prompt).startsWith(Q.skeleton("فَبِأَيِّ ءَالَآءِ")), "no refrain prompts");
+  // Ask only about some verses, with the others known.
+  const ask = P.surahVerses(67).slice(0, 5);
+  for (const q of Q.buildQuiz(keys, texts, 5, ["next", "missing"], r, ask)) assert.ok(ask.includes(`${q.surah}:${q.ayah}`));
+  assert.equal(Q.isRight({ kind: "order", order: [2, 0, 1] }, [2, 0, 1]), true);
+  assert.equal(Q.isRight({ kind: "order", order: [2, 0, 1] }, [0, 2, 1]), false);
+
+  // Exams open at 40 verses, and for whole juz'.
+  const day = "2026-12-01T10:00:00.000Z";
+  const prog = (list) => Object.fromEntries(list.map((k) => [k, { state: "good", interval: 3, ease: 2.5, reps: 2, lapses: 0, due: "2026-12-05", lastReviewed: day, firstLearned: day }]));
+  const j30 = P.juzVerses(30);
+  assert.deepEqual(E.openExams(prog(j30.slice(0, 39))), []);
+  const ex40 = E.openExams(prog(j30.slice(0, 40)));
+  assert.deepEqual(ex40.map((e) => e.id), ["stage-1"]);
+  assert.equal(ex40[0].focus.length, 40);
+  const full = E.openExams(prog(j30));
+  assert.deepEqual(full.map((e) => e.id), [`stage-${Math.floor(564 / 40)}`, "juz-30"]);
+  assert.equal(full[1].title, "اختبار جزء عمّ");
+  assert.equal(E.suggestedExam(prog(j30), { "stage-14": { best: 80, stars: 2, at: day, tries: 1 } }).id, "juz-30");
+  assert.equal(E.suggestedExam(prog(j30), { "stage-14": { best: 80, stars: 2, at: day, tries: 1 }, "juz-30": { best: 100, stars: 3, at: day, tries: 2 } }), null);
+  assert.deepEqual([E.examStars(100), E.examStars(90), E.examStars(70), E.examStars(69), E.examStars(0)], [3, 3, 2, 1, 1]);
+  // The state guard keeps exam results and drops bad ones.
+  const g = V.sanitizeState({ version: 1, activeChildId: "c1", children: [{ id: "c1", name: "سارة" }], data: { c1: { exams: { "juz-30": { best: 250, stars: 9, at: day, tries: 2 }, "evil<script>": { best: 1, at: day }, "stage-2": { best: 50 } } } } });
+  assert.deepEqual(g.data.c1.exams, { "juz-30": { best: 100, stars: 3, at: day, tries: 2 } });
+});
+
 console.log(`validation: ${n} test groups passed`);

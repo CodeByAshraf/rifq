@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { BADGES, type BadgeId } from "@/data/badges";
 import { earnedCertificates } from "@/data/certificates";
+import { examStars, examTitle, type ExamResult } from "@/lib/exams";
 import { nextReview, type Rating } from "@/lib/srs";
 import { sanitizeState } from "@/lib/state-guard";
 import { clampInt, isValidName, isValidTime, sanitizeName } from "@/lib/validation";
@@ -105,6 +106,8 @@ export interface ChildData {
   goalDays?: string[];
   /** «هدية من بابا وماما»: the reward a parent promised. */
   reward?: Reward;
+  /** Memorization exams: id ("stage-3", "juz-30") -> best result. */
+  exams?: Record<string, ExamResult>;
   /** Celebrations already shown: goal = ISO day, ladder = step index, reward = its `reached` time. */
   seen?: { goal?: string; ladder?: number; reward?: string };
 }
@@ -352,13 +355,19 @@ export const actions = {
    * the first unknown verse in the chosen order. Certificates for what they already knew are
    * recorded quietly (no wave of pop-ups), and the ladder starts at their real step.
    */
-  placeLevel(p: { known: string[]; passed: boolean; order: Order; dailyVerses: number }) {
+  /** Each part the learner knows, with whether its check went well. */
+  placeLevel(p: { parts: { known: string[]; passed: boolean }[]; order: Order; dailyVerses: number }) {
     const order: Order = p.order === "forward" ? "forward" : "reverse";
-    const known = p.known.filter((k) => /^\d{1,3}:\d{1,3}$/.test(k)).slice(0, 6236);
+    const parts = p.parts.slice(0, 30).map((x) => ({ known: x.known.filter((k) => /^\d{1,3}:\d{1,3}$/.test(k)).slice(0, 6236), passed: x.passed === true }));
     set((s) => {
       const id = s.activeChildId;
       const d = s.data[id] ?? emptyChild();
-      const verses = placeVerses(d.verses, known, p.passed);
+      let verses = d.verses;
+      let offset = 0;
+      for (const x of parts) {
+        verses = placeVerses(verses, x.known, x.passed, new Date(), offset);
+        offset += x.known.length;
+      }
       const withCerts = awardCertificates(awardBadges({ ...d, verses }));
       const placed: ChildData = {
         ...withCerts,
@@ -371,6 +380,29 @@ export const actions = {
         children: s.children.map((c) => (c.id === id ? { ...c, order, dailyVerses: clampInt(p.dailyVerses, 1, 50, 3) } : c)),
         data: { ...s.data, [id]: placed },
       };
+    });
+  },
+  /** An exam try: stars only for improving the best result (no farming), wrong verses back to revision. */
+  finishExam(id: string, right: number, total: number, wrong: string[]) {
+    if (!/^(stage|juz)-\d{1,3}$/.test(id) || total <= 0) return;
+    const pct = Math.round((100 * clampInt(right, 0, total)) / total);
+    set((s) => {
+      const cid = s.activeChildId;
+      const d = s.data[cid] ?? emptyChild();
+      const prev = d.exams?.[id];
+      const stars = examStars(pct);
+      const gained = Math.max(0, stars - (prev?.stars ?? 0)) * 5;
+      const verses = { ...d.verses };
+      for (const k of new Set(wrong)) if (/^\d{1,3}:\d{1,3}$/.test(k) && verses[k]) verses[k] = nextReview(verses[k], "again");
+      const result: ExamResult = { best: Math.max(pct, prev?.best ?? 0), stars: Math.max(stars, prev?.stars ?? 0), at: new Date().toISOString(), tries: (prev?.tries ?? 0) + 1 };
+      const next: ChildData = {
+        ...d,
+        verses,
+        stars: d.stars + gained,
+        exams: { ...(d.exams ?? {}), [id]: result },
+        activity: [{ kind: "revise" as const, label: examTitle(id), stars: gained, at: result.at }, ...d.activity].slice(0, 40),
+      };
+      return { ...s, data: { ...s.data, [cid]: awardCertificates(next) } };
     });
   },
   /** Parent sets (or replaces) a child's reward. `n`: verses, surah number or days. */

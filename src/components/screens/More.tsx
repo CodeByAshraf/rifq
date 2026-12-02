@@ -1,7 +1,7 @@
 import { Link } from "@/components/shell/Link";
 import { motion } from "framer-motion";
 import { MagdyImage } from "@/components/art/Magdy";
-import { IconAlarm, IconBook, IconShield, IconFlame, IconHeadphones, IconLantern, IconMap, IconPuzzle, IconRefresh, IconSparkle, IconStar, IconStories, IconVolume } from "@/components/art/Icons";
+import { IconAlarm, IconBook, IconCheck, IconShield, IconFlame, IconHeadphones, IconLantern, IconMap, IconPuzzle, IconRefresh, IconSparkle, IconStar, IconStories, IconVolume } from "@/components/art/Icons";
 import { AppShell } from "@/components/shell/AppShell";
 import { Card } from "@/components/ui";
 import { toArabicDigits } from "@/lib/quran";
@@ -15,6 +15,7 @@ const ITEMS = [
   { href: "/quran", title: "المصحف ومعاني الآيات", text: "اقرأ واستمع، واعرف معنى كلّ آية", icon: IconBook, tone: "from-sky-400 to-sky-500 text-white" },
   { href: "/tajweed", title: "أكاديمية التجويد", text: "دروسٌ بالألوان وتمارين", icon: IconLantern, tone: "from-lilac-500 to-lilac-600 text-white" },
   { href: "/journey", title: "خريطة الرحلة", text: "محطات جزء عمّ", icon: IconMap, tone: "from-mint-400 to-mint-600 text-white" },
+  { href: "/exams", title: "اختبارات الحفظ", text: "لعبة مراجعة شاملة بعد كلّ ٤٠ آية", icon: IconCheck, tone: "from-mint-400 to-teal-600 text-white" },
   { href: "/revision", title: "المراجعة", text: "ثبّت ما حفظته", icon: IconRefresh, tone: "from-sky-300 to-sky-500 text-white" },
   { href: "/play", title: "العب وتعلّم", text: "ستّ ألعاب تعليمية", icon: IconPuzzle, tone: "from-sun-400 to-sun-500 text-ink-900" },
   { href: "/stories", title: "حكايات رِفق", text: "قصصٌ قصيرة تزرع القيم", icon: IconStories, tone: "from-coral-300 to-coral-500 text-white" },

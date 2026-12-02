@@ -3,7 +3,9 @@ import { useEffect, useMemo, useState } from "react";
 import { IconCheck, IconNext, IconPrev } from "@/components/art/Icons";
 import { AppShell } from "@/components/shell/AppShell";
 import { Button, Card } from "@/components/ui";
-import { firstUnknown, juzVerses, levelLabel, makeCheck, passedCheck, placeVerses, surahVerses, type CheckQuestion, type Order } from "@/lib/placement";
+import { QuizQuestion } from "@/components/quiz/QuizQuestion";
+import { ammaUnits, firstUnknown, juzUnits, levelLabel, passedUnit, placeVerses, questionsPerUnit, surahUnits, type Order, type Unit } from "@/lib/placement";
+import { buildQuiz, type Question } from "@/lib/quiz";
 import { loadSurah, surahMeta, SURAHS, toArabicDigits } from "@/lib/quran";
 import { useRouter } from "@/lib/router";
 import { actions, useChild } from "@/lib/store";
@@ -25,45 +27,58 @@ export function Placement() {
   const [juz, setJuz] = useState<number[]>([30]);
   const [order, setOrder] = useState<Order>(child.order ?? "reverse");
   const [daily, setDaily] = useState(child.dailyVerses ?? 3);
-  const [questions, setQuestions] = useState<CheckQuestion[] | null>(null);
+  const [questions, setQuestions] = useState<{ q: Question; unit: number }[] | null>(null);
   const [qi, setQi] = useState(0);
-  const [right, setRight] = useState(0);
-  const [chosen, setChosen] = useState<number | null>(null);
+  /** Right answers per unit. */
+  const [rights, setRights] = useState<number[]>([]);
 
-  /** The verses the learner says they know. */
-  const knownVerses = useMemo(() => {
-    if (known === "none" || !known) return [];
-    if (known === "amma") return [...surahVerses(1), ...juzVerses(30)];
-    if (known === "some") return surahs.flatMap(surahVerses);
-    return [...new Set([...surahVerses(1), ...juz.flatMap(juzVerses)])];
+  /** What the learner says they know, in parts that are checked one by one. */
+  const units: Unit[] = useMemo(() => {
+    if (known === "amma") return ammaUnits();
+    if (known === "some") return surahUnits(surahs);
+    if (known === "more") return juzUnits(juz);
+    return [];
   }, [known, surahs, juz]);
 
-  // Build the «أكمل الآية» check from the verified text of the surahs involved.
+  // Questions on every part, from the verified text: a few surahs of each part are loaded.
   useEffect(() => {
     if (step !== "check") return;
     let alive = true;
     setQuestions(null);
-    const ids = [...new Set(knownVerses.map((k) => Number(k.split(":")[0])))];
-    const sample = ids.sort(() => Math.random() - 0.5).slice(0, 6);
-    Promise.all(sample.map(loadSurah))
+    const per = questionsPerUnit(units.length);
+    const sample = units.map((u) => {
+      const ok = u.surahs.filter((s) => SURAHS[s - 1].verses >= 4);
+      return [...ok].sort(() => Math.random() - 0.5).slice(0, 2);
+    });
+    Promise.all([...new Set(sample.flat())].map(loadSurah))
       .then((list) => {
         if (!alive) return;
         const texts: Record<string, string> = {};
         for (const s of list) for (const v of s.verses) texts[`${s.id}:${v.id}`] = v.text;
-        setQuestions(makeCheck(knownVerses.filter((k) => texts[k]), texts, 4));
+        const qs = units.flatMap((u, i) => {
+          const mine = new Set(sample[i]);
+          const keys = u.verses.filter((k) => mine.has(Number(k.split(":")[0])));
+          return buildQuiz(keys, texts, per, ["next", "missing", "prev"]).map((q) => ({ q, unit: i }));
+        });
+        setQuestions(qs);
         setQi(0);
-        setRight(0);
-        setChosen(null);
+        setRights(units.map(() => 0));
       })
       .catch(() => alive && setQuestions([]));
     return () => {
       alive = false;
     };
-  }, [step, knownVerses]);
+  }, [step, units]);
 
   const total = questions?.length ?? 0;
-  const passed = passedCheck(right, total);
-  const after = useMemo(() => placeVerses(data.verses, knownVerses, passed), [data.verses, knownVerses, passed]);
+  const right = rights.reduce((a, b) => a + b, 0);
+  /** Each part with whether it went well (a part without questions counts as fine). */
+  const parts = useMemo(
+    () => units.map((u, i) => ({ known: u.verses, passed: passedUnit(rights[i] ?? 0, questions?.filter((x) => x.unit === i).length ?? 0) })),
+    [units, rights, questions],
+  );
+  const weak = units.filter((_, i) => !parts[i].passed);
+  const after = useMemo(() => parts.reduce((v, p) => placeVerses(v, p.known, p.passed), data.verses), [data.verses, parts]);
   const start = firstUnknown(after, order);
   const count = Object.values(after).filter((v) => v.state !== "not_started").length;
 
@@ -82,19 +97,15 @@ export function Placement() {
     else if (k === "amma") go("check");
     else go("pick");
   };
-  const answer = (i: number) => {
-    if (chosen !== null || !questions) return;
-    setChosen(i);
-    if (i === questions[qi].answer) setRight((r) => r + 1);
-    setTimeout(() => {
-      if (qi + 1 < questions.length) {
-        setQi(qi + 1);
-        setChosen(null);
-      } else go("order");
-    }, 900);
+  const answer = (ok: boolean) => {
+    if (!questions) return;
+    const u = questions[qi].unit;
+    if (ok) setRights((r) => r.map((n, i) => (i === u ? n + 1 : n)));
+    if (qi + 1 < questions.length) setQi(qi + 1);
+    else go("order");
   };
   const finish = () => {
-    actions.placeLevel({ known: knownVerses, passed, order, dailyVerses: daily });
+    actions.placeLevel({ parts, order, dailyVerses: daily });
     router.push("/memorize");
   };
 
@@ -183,7 +194,7 @@ export function Placement() {
 
           {step === "check" && (
             <Card className="mt-6 p-5">
-              <h2 className="font-display text-2xl font-extrabold">اختبار سريع: أكمل الآية</h2>
+              <h2 className="font-display text-2xl font-extrabold">أسئلة خفيفة على ما تحفظ</h2>
               {!questions ? (
                 <p className="mt-4 text-ink-500">نجهّز الأسئلة…</p>
               ) : questions.length === 0 ? (
@@ -194,24 +205,10 @@ export function Placement() {
               ) : (
                 <>
                   <p className="mt-1 text-sm font-bold text-ink-500">
-                    السؤال {toArabicDigits(qi + 1)} من {toArabicDigits(questions.length)} · سورة {surahMeta(questions[qi].surah).name}
+                    السؤال {toArabicDigits(qi + 1)} من {toArabicDigits(questions.length)} · {units[questions[qi].unit].label}
                   </p>
-                  <p className="mt-2 text-sm text-ink-500">ما الآية التي تأتي بعد:</p>
-                  <div className="quran mt-2 rounded-2xl bg-cream-100 p-4 text-center text-2xl leading-[2.2]">{questions[qi].prompt}</div>
-                  <div className="mt-4 grid gap-2">
-                    {questions[qi].options.map((o, i) => {
-                      const show = chosen !== null && (i === questions[qi].answer || i === chosen);
-                      const ok = i === questions[qi].answer;
-                      return (
-                        <button
-                          key={i}
-                          onClick={() => answer(i)}
-                          className={`quran rounded-2xl p-3 text-center text-xl leading-[2] ring-2 transition ${show ? (ok ? "bg-mint-100 ring-mint-400" : "bg-coral-100 ring-coral-300") : "bg-white ring-cream-200"}`}
-                        >
-                          {o}
-                        </button>
-                      );
-                    })}
+                  <div className="mt-3">
+                    <QuizQuestion key={qi} q={questions[qi].q} onDone={answer} />
                   </div>
                   <button onClick={() => go("order")} className="mt-4 w-full text-center text-sm font-bold text-ink-500 underline">
                     تخطَّ الاختبار
@@ -224,12 +221,16 @@ export function Placement() {
           {step === "order" && (
             <Card className="mt-6 p-5">
               {total > 0 && (
-                <div className={`mb-4 rounded-2xl p-4 ${passed ? "bg-mint-100" : "bg-sun-100"}`}>
+                <div className={`mb-4 rounded-2xl p-4 ${weak.length === 0 ? "bg-mint-100" : "bg-sun-100"}`}>
                   <p className="font-display text-lg font-extrabold">
                     أجبت {toArabicDigits(right)} من {toArabicDigits(total)}
                   </p>
                   <p className="text-sm text-ink-500">
-                    {passed ? "ما شاء الله! سنراجع ما تحفظه على مهلٍ خلال أسبوعين." : "سنراجع ما تحفظه أولًا خلال هذا الأسبوع حتى يثبت، ثم نكمل الجديد."}
+                    {weak.length === 0
+                      ? "ما شاء الله! سنراجع ما تحفظه على مهلٍ خلال أسبوعين."
+                      : weak.length === units.length
+                        ? "سنراجع ما تحفظه أولًا خلال هذا الأسبوع حتى يثبت، ثم نكمل الجديد."
+                        : `نراجع هذه أولًا هذا الأسبوع حتى تثبت: ${weak.map((u) => u.label).join("، ")}. والباقي ثابت ما شاء الله، نراجعه على مهل.`}
                   </p>
                 </div>
               )}

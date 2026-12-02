@@ -2,6 +2,7 @@ import { useState } from "react";
 import { IconMap, IconAlarm, IconBook, IconCalendar, IconCheck, IconFamily, IconShield, IconStar } from "@/components/art/Icons";
 import { AppShell } from "@/components/shell/AppShell";
 import { Link } from "@/components/shell/Link";
+import { PinSettings } from "@/components/shell/ParentalGate";
 import { Button, Card } from "@/components/ui";
 import { shareApp } from "@/lib/native";
 
@@ -40,6 +41,7 @@ export function Parents() {
           </Link>
         ))}
       </div>
+      <PinSettings />
       <Card className="mt-6 flex flex-wrap items-center justify-between gap-3 p-5">
         <div>
           <div className="font-display text-lg font-extrabold">شارك رِفق</div>

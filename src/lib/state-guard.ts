@@ -90,6 +90,12 @@ function childData(v: unknown) {
     recordings: clampInt(d.recordings, 0, 1_000_000),
     goalDays: strArray(d.goalDays, isIsoDay, 400),
     ...(reward(d.reward) && { reward: reward(d.reward) }),
+    exams: record(
+      d.exams,
+      (k) => /^(stage|juz)-\d{1,3}$/.test(k),
+      (x) => (isObj(x) && isIsoTime(x.at) ? { best: clampInt(x.best, 0, 100), stars: clampInt(x.stars, 1, 3, 1), at: x.at as string, tries: clampInt(x.tries, 1, 100_000, 1) } : undefined),
+      400,
+    ),
     seen: isObj(d.seen)
       ? {
           ...(isIsoDay(d.seen.goal) && { goal: d.seen.goal as string }),

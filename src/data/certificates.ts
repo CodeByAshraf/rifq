@@ -6,10 +6,11 @@ import { STATIONS } from "@/data/journey";
 import { STORIES } from "@/data/stories";
 import { LESSONS } from "@/data/tajweed";
 import surahs from "@/data/surahs.json";
+import { examTitle, PASS } from "@/lib/exams";
 import type { ChildData } from "@/lib/store";
 
 type Gender = "m" | "f";
-export type CertKind = "surah" | "juz" | "lesson" | "tajweed" | "journey" | "streak" | "stories" | "adhkar" | "challenge" | "recite";
+export type CertKind = "surah" | "juz" | "exam" | "lesson" | "tajweed" | "journey" | "streak" | "stories" | "adhkar" | "challenge" | "recite";
 
 export interface CertInfo {
   id: string;
@@ -66,6 +67,11 @@ export function certInfo(id: string): CertInfo | null {
       return { id, kind: "challenge", label: `سورة الكهف · ${arg}`, achievement: (g) => `${v(g, "أتمّ", "أتمّت")} قراءة سورة الكهف يوم الجمعة`, how: "اقرأ سورة الكهف كاملة يوم الجمعة." };
     case "ramadan":
       return { id, kind: "challenge", label: `ختمة رمضان ${arg}`, achievement: (g) => `${v(g, "أتمّ", "أتمّت")} ختمة القرآن الكريم في رمضان`, how: "اقرأ الأجزاء الثلاثين في رمضان." };
+    case "exam": {
+      if (!/^(stage|juz)-\d{1,3}$/.test(arg ?? "")) return null;
+      const t = examTitle(arg);
+      return { id, kind: "exam", label: t, achievement: (g) => `${v(g, "اجتاز", "اجتازت")} «${t}» في حفظ القرآن الكريم بتفوّق`, how: `احصل على ${toAr(PASS)}٪ أو أكثر في ${t}.` };
+    }
     case "recite":
       return { id, kind: "recite", label: "١٠ تلاوات مسجّلة", achievement: (g) => `${v(g, "سجّل", "سجّلت")} عشر تلاوات ${v(g, "بصوته", "بصوتها")}`, how: "سجّل ١٠ تلاوات في «تلاوتي»." };
     default:
@@ -95,6 +101,7 @@ export function earnedCertificates(d: ChildData, streak: number): string[] {
   for (const [date, parts] of Object.entries(d.challenges?.kahf ?? {})) if (parts.length >= 10) ids.push(`kahf:${date}`);
   for (const [year, juz] of Object.entries(d.challenges?.ramadan ?? {})) if (juz.length >= 30) ids.push(`ramadan:${year}`);
   if ((d.recordings ?? 0) >= 10) ids.push("recite:10");
+  for (const [id, r] of Object.entries(d.exams ?? {})) if (r.best >= PASS) ids.push(`exam:${id}`);
   return ids;
 }
 

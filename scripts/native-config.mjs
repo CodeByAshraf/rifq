@@ -43,6 +43,8 @@ const PERMS = [
   "android.permission.RECORD_AUDIO", // «سمّع لنفسك»: recording stays on the device
   "android.permission.MODIFY_AUDIO_SETTINGS", // required by WebView audio capture
   "android.permission.POST_NOTIFICATIONS", // daily reminder + Fajr alarm (Android 13+ asks the user)
+  // Parents' corner: fingerprint / face unlock.
+  "android.permission.USE_BIOMETRIC",
   // (SCHEDULE_EXACT_ALARM comes from the local-notifications plugin. CAMERA and location are
   // deliberately NOT declared: the Fajr city is picked from a list.)
 ];
@@ -96,6 +98,8 @@ patch("mobile/ios/App/App/Info.plist", (s) => {
   // The camera is no longer used (the adult "photo" alarm challenge was removed): drop its text,
   // so the app does not declare a permission it never asks for.
   s = s.replace(/\n\t<key>NSCameraUsageDescription<\/key>\n\t<string>[^<]*<\/string>/, "");
+  // Parents' corner: unlock with Face ID.
+  s = plistAdd(s, "NSFaceIDUsageDescription", "<string>لفتح ركن الوالدين بالتعرّف على الوجه بدلًا من الرمز.</string>");
   // Location is no longer used (the Fajr city is chosen from a list).
   s = s.replace(/\n\t<key>NSLocationWhenInUseUsageDescription<\/key>\n\t<string>[^<]*<\/string>/, "");
   // «حكايات قبل النوم» keeps telling the story when the screen locks.

@@ -8,6 +8,7 @@ import { Bedtime } from "@/components/screens/Bedtime";
 import { Irtaqi } from "@/components/screens/Irtaqi";
 import { Motivate } from "@/components/screens/Motivate";
 import { Placement } from "@/components/screens/Placement";
+import { Exams } from "@/components/screens/Exams";
 import { AppSettings } from "@/components/screens/AppSettings";
 import { Certificates } from "@/components/screens/Certificates";
 import { Challenges } from "@/components/screens/Challenges";
@@ -51,6 +52,7 @@ export const ROUTES: Record<string, () => ReactElement> = {
   "/irtaqi": Irtaqi,
   "/motivate": Motivate,
   "/placement": Placement,
+  "/exams": Exams,
   "/revision": Revision,
   "/parents": Parents,
   "/adults": AdultHome,
