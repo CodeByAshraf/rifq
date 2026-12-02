@@ -6,7 +6,9 @@ import { sanitizeState } from "@/lib/state-guard";
 import { clampInt, isValidName, isValidTime, sanitizeName } from "@/lib/validation";
 import { scheduleBackup } from "@/lib/backup";
 import { localDay } from "@/lib/dates";
-import { rewardBase, trackMotivation, type Reward, type RewardKind } from "@/lib/motivation";
+import { learnedTotal } from "@/lib/learning";
+import { ladder, rewardBase, trackMotivation, type Reward, type RewardKind } from "@/lib/motivation";
+import { firstUnknown, placeVerses, type Order } from "@/lib/placement";
 
 /** Memorization states tracked per verse. */
 export type VerseState = "not_started" | "learning" | "needs_revision" | "good" | "mastered";
@@ -44,6 +46,8 @@ export interface ChildProfile {
   remoteId?: string;
   /** Used for Arabic grammar on certificates ("أتمّ" / "أتمّت"). */
   gender?: "m" | "f";
+  /** Memorizing direction (src/lib/placement.ts): from An-Nas back (default) or from Al-Baqarah on. */
+  order?: Order;
 }
 
 export interface ActivityEntry {
@@ -342,6 +346,32 @@ export const actions = {
       recordings: (d.recordings ?? 0) + 1,
       activity: [{ kind: "read" as const, label, stars: 2, at: new Date().toISOString() }, ...d.activity].slice(0, 40),
     }));
+  },
+  /**
+   * «حدّد مستواك» for the active learner: known verses go into revision, new memorizing starts at
+   * the first unknown verse in the chosen order. Certificates for what they already knew are
+   * recorded quietly (no wave of pop-ups), and the ladder starts at their real step.
+   */
+  placeLevel(p: { known: string[]; passed: boolean; order: Order; dailyVerses: number }) {
+    const order: Order = p.order === "forward" ? "forward" : "reverse";
+    const known = p.known.filter((k) => /^\d{1,3}:\d{1,3}$/.test(k)).slice(0, 6236);
+    set((s) => {
+      const id = s.activeChildId;
+      const d = s.data[id] ?? emptyChild();
+      const verses = placeVerses(d.verses, known, p.passed);
+      const withCerts = awardCertificates(awardBadges({ ...d, verses }));
+      const placed: ChildData = {
+        ...withCerts,
+        pendingCerts: d.pendingCerts ?? [],
+        seen: { ...(d.seen ?? {}), ladder: ladder(learnedTotal(verses)).level },
+      };
+      return {
+        ...s,
+        focus: firstUnknown(verses, order),
+        children: s.children.map((c) => (c.id === id ? { ...c, order, dailyVerses: clampInt(p.dailyVerses, 1, 50, 3) } : c)),
+        data: { ...s.data, [id]: placed },
+      };
+    });
   },
   /** Parent sets (or replaces) a child's reward. `n`: verses, surah number or days. */
   setReward(childId: string, raw: { text: string; kind: RewardKind; n: number }) {

@@ -124,6 +124,24 @@ const index = {
 };
 if (index.juz.some((p) => !p)) fail("a juz' has no first page");
 
+// The first āyah of every juz' as [surah, āyah], from the release's own juz' table (word offsets).
+{
+  const raw = JSON.parse(readFileSync(path.join(root, "node_modules/@quran.ws/text/data/hafs.json"), "utf8"));
+  const ayahOfWord = (w) => {
+    let lo = 0;
+    let hi = raw.ayah_starts.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if (raw.ayah_starts[mid] <= w) lo = mid;
+      else hi = mid - 1;
+    }
+    const s = raw.surahs.find((x) => lo >= x.first_ayah && lo < x.first_ayah + x.ayah_count);
+    return [s.number, lo - s.first_ayah + 1];
+  };
+  index.juzStart = raw.juz_starts.map(ayahOfWord);
+  if (index.juzStart.length !== 30 || index.juzStart[0].join(":") !== "1:1" || index.juzStart[29].join(":") !== "78:1") fail("juz' starts look wrong");
+}
+
 if (verifyOnly) {
   const out = path.join(root, "public/mushaf");
   for (const pg of pages) {

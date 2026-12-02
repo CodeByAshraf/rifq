@@ -1,19 +1,14 @@
 import { STATIONS } from "@/data/journey";
 import { surahMeta } from "@/lib/quran";
 import { isDue } from "@/lib/srs";
-import { surahProgress, today, verseKey, type ActivityEntry, type ChildData, type VerseProgress } from "@/lib/store";
+import { firstUnknown, type Order } from "@/lib/placement";
+import { surahProgress, today, type ActivityEntry, type ChildData, type VerseProgress } from "@/lib/store";
 import { dayOf, dayOffset } from "@/lib/dates";
 
-/** First verse along the journey that has not been started yet. */
-export function nextVerseToLearn(verses: Record<string, VerseProgress>) {
-  for (const st of STATIONS) {
-    const m = surahMeta(st.surah);
-    for (let a = 1; a <= m.verses; a++) {
-      const v = verses[verseKey(st.surah, a)];
-      if (!v || v.state === "not_started") return { surah: st.surah, ayah: a };
-    }
-  }
-  return { surah: 1, ayah: 1 };
+/** First verse, in the learner's order, not started yet. The default order follows the journey
+ *  (Al-Fatiha, then Juz' Amma from An-Nas) and goes on past it through the whole Quran. */
+export function nextVerseToLearn(verses: Record<string, VerseProgress>, order: Order = "reverse") {
+  return firstUnknown(verses, order);
 }
 
 export function dueVerses(verses: Record<string, VerseProgress>) {

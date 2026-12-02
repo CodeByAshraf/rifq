@@ -424,9 +424,14 @@ export function Welcome() {
                     خطّةٌ من {toArabicDigits(goal.steps.length)} خطوات
                   </div>
                   {role === "kid" ? (
-                    <Button size="lg" className="mt-6 w-full" onClick={() => finish("/kids")}>
-                      ابدأ رحلتي
-                    </Button>
+                    <>
+                      <Button size="lg" className="mt-6 w-full" onClick={() => finish("/kids")}>
+                        ابدأ رحلتي
+                      </Button>
+                      <button onClick={() => finish("/placement")} className="mt-3 w-full text-center text-sm font-bold text-teal-700 underline">
+                        أحفظ سورًا من قبل؟ حدّد مستواي
+                      </button>
+                    </>
                   ) : (
                     <div className="mt-6 grid gap-3 sm:grid-cols-2">
                       <Button size="lg" onClick={() => finish("/parents")}>
@@ -435,6 +440,9 @@ export function Welcome() {
                       <Button size="lg" tone="white" onClick={() => finish("/kids")}>
                         افتح عالم الطفل
                       </Button>
+                      <button onClick={() => finish("/placement")} className="text-center text-sm font-bold text-teal-700 underline sm:col-span-2">
+                        يحفظ أجزاءً من القرآن من قبل؟ حدّد المستوى
+                      </button>
                     </div>
                   )}
                 </motion.div>

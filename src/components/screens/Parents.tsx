@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { IconAlarm, IconBook, IconCalendar, IconCheck, IconFamily, IconShield, IconStar } from "@/components/art/Icons";
+import { IconMap, IconAlarm, IconBook, IconCalendar, IconCheck, IconFamily, IconShield, IconStar } from "@/components/art/Icons";
 import { AppShell } from "@/components/shell/AppShell";
 import { Link } from "@/components/shell/Link";
 import { Button, Card } from "@/components/ui";
 import { shareApp } from "@/lib/native";
 
 const ITEMS = [
+  { href: "/placement", title: "حدّد مستوى الحفظ", text: "يحفظ أجزاءً من قبل؟ أسئلةٌ قليلة ويبدأ من حيث يقف", icon: IconMap, tone: "bg-teal-50 text-teal-600" },
   { href: "/motivate", title: "تحفيز طفلك", text: "هديةٌ تعدونه بها، ورسالةٌ صوتية منكم تفرحه عند الوصول", icon: IconStar, tone: "bg-sun-100 text-sun-600" },
   { href: "/family", title: "متابعة الأبناء", text: "ملفّ لكلّ طفل، وهدفه الأسبوعي، وتقدّمه وانتظامه", icon: IconFamily, tone: "bg-teal-100 text-teal-700" },
   { href: "/login", title: "حساب العائلة", text: "مزامنة التقدّم بين الأجهزة، وحذف الحساب (اختياري)", icon: IconShield, tone: "bg-sky-100 text-sky-500" },

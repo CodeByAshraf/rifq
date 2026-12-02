@@ -138,6 +138,7 @@ function child(v: unknown) {
     ...(v.weeklyDaysGoal !== undefined && { weeklyDaysGoal: clampInt(v.weeklyDaysGoal, 1, 7, 5) }),
     ...(typeof v.remoteId === "string" && /^[0-9a-f-]{36}$/i.test(v.remoteId) && { remoteId: v.remoteId }),
     ...((v.gender === "m" || v.gender === "f") && { gender: v.gender }),
+    ...((v.order === "reverse" || v.order === "forward") && { order: v.order }),
   };
 }
 

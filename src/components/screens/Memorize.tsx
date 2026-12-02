@@ -52,7 +52,8 @@ export function Memorize() {
     const st = getState();
     const d = st.data[st.activeChildId];
     const f = st.focus;
-    const pick = f ?? nextVerseToLearn(d?.verses ?? {});
+    const order = st.children.find((c) => c.id === st.activeChildId)?.order;
+    const pick = f ?? nextVerseToLearn(d?.verses ?? {}, order);
     setSurahId(pick.surah);
     setAyah(pick.ayah);
   }, []);
@@ -104,7 +105,8 @@ export function Memorize() {
     if (!meta) return;
     if (ayah < meta.verses) setAyah(ayah + 1);
     else {
-      const n = nextVerseToLearn(getState().data[getState().activeChildId].verses);
+      const st = getState();
+      const n = nextVerseToLearn(st.data[st.activeChildId].verses, st.children.find((c) => c.id === st.activeChildId)?.order);
       setSurahId(n.surah);
       setAyah(n.ayah);
     }
@@ -113,6 +115,12 @@ export function Memorize() {
 
   return (
     <AppShell>
+      {/* New learners who already know some Quran start from their level, not from zero. */}
+      {Object.keys(data.verses).length === 0 && (
+        <LinkButton href="/placement" tone="white" className="mb-4 w-full">
+          تحفظ سورًا من قبل؟ حدّد مستواك وابدأ من حيث تقف
+        </LinkButton>
+      )}
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
         <section className="min-w-0">
           {/* verse picker */}

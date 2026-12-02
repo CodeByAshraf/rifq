@@ -8,7 +8,7 @@ import { join } from "node:path";
 const dir = mkdtempSync(join(tmpdir(), "rifq-test-"));
 const out = join(dir, "bundle.mjs");
 await build({
-  stdin: { contents: 'export * from "./src/lib/validation.ts"; export { sanitizeState } from "./src/lib/state-guard.ts"; export * from "./src/lib/dates.ts"; export { fridayKey } from "./src/lib/hijri.ts"; export { mergeIntoState } from "./src/lib/sync-merge.ts"; export { ladder, rewardProgress, trackMotivation, nextCelebration, STEPS } from "./src/lib/motivation.ts"; export { spellAllah } from "./src/lib/allah-spelling.ts"; export { STORIES } from "./src/data/stories.ts"; export { storyPlan, narrationTexts, lineTexts } from "./src/lib/story-clips.ts";', resolveDir: process.cwd(), loader: "ts" },
+  stdin: { contents: 'export * from "./src/lib/validation.ts"; export { sanitizeState } from "./src/lib/state-guard.ts"; export * from "./src/lib/dates.ts"; export { fridayKey } from "./src/lib/hijri.ts"; export { mergeIntoState } from "./src/lib/sync-merge.ts"; export * as P from "./src/lib/placement.ts"; export { ladder, rewardProgress, trackMotivation, nextCelebration, STEPS } from "./src/lib/motivation.ts"; export { spellAllah } from "./src/lib/allah-spelling.ts"; export { STORIES } from "./src/data/stories.ts"; export { storyPlan, narrationTexts, lineTexts } from "./src/lib/story-clips.ts";', resolveDir: process.cwd(), loader: "ts" },
   bundle: true, format: "esm", platform: "node", outfile: out, logLevel: "silent",
 });
 const V = await import(out);
@@ -133,6 +133,64 @@ t("story narration: every clip the app plays is one the script records; verses a
   assert.equal(V.spellAllah("الَّذِينَ اللَّيْلَةِ", "alif"), "الَّذِينَ اللَّيْلَةِ");
   for (const c of V.STORIES.flatMap((s) => V.narrationTexts(s))) assert.ok(!/[\u06D6-\u06ED\u08F0-\u08F2\u0671]/.test(c.text), c.file);
 });
+t("placement: juz' verses, order, known verses and the «أكمل الآية» check", () => {
+  const P = V.P;
+  // Juz' 30 = An-Naba 1 to the end (564 verses); juz' 1 = Al-Fatiha + Al-Baqarah 1..141.
+  const j30 = P.juzVerses(30);
+  assert.equal(j30[0], "78:1");
+  assert.equal(j30.at(-1), "114:6");
+  assert.equal(j30.length, 564);
+  assert.equal(P.juzVerses(1).at(-1), "2:141");
+  assert.equal(P.juzVerses(29)[0], "67:1");
+  let all = 0;
+  for (let j = 1; j <= 30; j++) all += P.juzVerses(j).length;
+  assert.equal(all, 6236, "the 30 juz' cover the Quran exactly once");
+  // Order
+  assert.deepEqual(P.surahOrder("reverse").slice(0, 3), [1, 114, 113]);
+  assert.deepEqual(P.surahOrder("forward").slice(0, 3), [1, 2, 3]);
+  assert.equal(new Set(P.surahOrder("reverse")).size, 114);
+  // Someone who knows Al-Fatiha and juz' Amma: reverse starts at Al-Mursalat (77), forward at Al-Baqarah.
+  const known = [...P.surahVerses(1), ...j30];
+  const now = new Date("2026-12-02T10:00:00");
+  const v = P.placeVerses({}, known, true, now);
+  assert.equal(Object.keys(v).length, 571);
+  assert.deepEqual(P.firstUnknown(v, "reverse"), { surah: 77, ayah: 1 });
+  assert.deepEqual(P.firstUnknown(v, "forward"), { surah: 2, ayah: 1 });
+  assert.deepEqual(P.firstUnknown({}, "reverse"), { surah: 1, ayah: 1 });
+  // Revision is spread: no day gets more than ~1/14 of the verses.
+  const perDay = {};
+  for (const x of Object.values(v)) perDay[x.due] = (perDay[x.due] ?? 0) + 1;
+  assert.equal(Object.keys(perDay).length, 14);
+  assert.ok(Math.max(...Object.values(perDay)) <= Math.ceil(571 / 14));
+  assert.equal(v["1:1"].state, "good");
+  assert.equal(P.placeVerses({}, known, false, now)["1:1"].state, "learning");
+  // Existing progress is kept.
+  const mine = { state: "mastered", interval: 30, ease: 2.8, reps: 6, lapses: 0, due: "2027-01-01", lastReviewed: "2026-11-01", firstLearned: "2026-01-01" };
+  assert.equal(P.placeVerses({ "1:1": mine }, known, false, now)["1:1"].state, "mastered");
+  // The check: questions from known verses, the right answer opens the next verse.
+  const texts = {};
+  for (let a = 1; a <= 6; a++) texts[`114:${a}`] = `آية${a} كلمة كلمة كلمة كلمة كلمة كلمة`;
+  for (let a = 1; a <= 7; a++) texts[`1:${a}`] = `فاتحة${a} كلمة`;
+  let seed = 1;
+  const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const qs = P.makeCheck([...P.surahVerses(1), ...P.surahVerses(114)], texts, 4, r);
+  assert.equal(qs.length, 4);
+  for (const q of qs) {
+    assert.equal(q.options.length, 3);
+    assert.equal(new Set(q.options).size, 3, "distinct options");
+    assert.ok(q.options[q.answer].startsWith(texts[`${q.surah}:${q.ayah + 1}`].split(" ")[0]), "right answer = next verse");
+    assert.equal(q.prompt, texts[`${q.surah}:${q.ayah}`]);
+  }
+  assert.equal(P.passedCheck(3, 4), true);
+  assert.equal(P.passedCheck(2, 4), false);
+  assert.equal(P.passedCheck(0, 0), true);
+  assert.equal(P.levelLabel(0), "بداية جديدة");
+  // The state guard keeps a valid order and drops a bad one.
+  const st = (order) => V.sanitizeState({ version: 1, activeChildId: "c1", children: [{ id: "c1", name: "سارة", order }], data: { c1: {} } }).children[0].order;
+  assert.equal(st("forward"), "forward");
+  assert.equal(st("sideways"), undefined);
+});
+
 t("motivation: ladder, reward, daily goal and what to celebrate", () => {
   // Ladder
   assert.equal(V.ladder(0).level, -1);
