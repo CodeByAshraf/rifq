@@ -15,11 +15,12 @@ export function Irtaqi() {
 
   return (
     <AppShell>
-      <Card className="overflow-hidden bg-gradient-to-br from-teal-500 to-teal-700 p-6 text-white">
+      {/* Not <Card>: its .card-3d background would hide this gradient (and the white text). */}
+      <div className="overflow-hidden rounded-[1.75rem] bg-gradient-to-br from-teal-500 to-teal-700 p-6 text-white shadow-soft">
         <p className="font-display text-lg font-bold text-teal-100">اقرأ وارتقِ</p>
         <p className="mt-2 font-display text-xl leading-loose">«{IRTAQI_HADITH.text}»</p>
         <p className="mt-1 text-sm text-teal-100">{IRTAQI_HADITH.source}</p>
-      </Card>
+      </div>
 
       <Card className="mt-5 p-5">
         <div className="flex items-center gap-4">
